@@ -5,7 +5,7 @@ with open("requirements.txt") as f:
 
 setup(
 	name="dcnet_sidebar_routing",
-	version="0.2.0",
+	version="0.3.0",
 	description="Module-aware role-gated workspace sidebar router for Frappe v16",
 	author="DCNet",
 	author_email="info@dcnet.vn",

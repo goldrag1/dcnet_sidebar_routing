@@ -1,21 +1,14 @@
-"""Integration tests for dcnet_sidebar_routing v0.2.0.
+"""Integration tests for dcnet_sidebar_routing v0.3.0.
 
-Tests focus on the 3-tier algorithm:
-  - Layer A app hook contributions
-  - Module filtering (User.block_modules)
-  - Allowed modules computation
-
-UI-related tests (Layer B/C, User form, API endpoints) removed in v0.2.0
-since those mechanisms were deleted in favor of context-primary resolution.
+3 tests covering the entire surface:
+  - get_allowed_modules: respects User.block_modules
+  - get_allowed_modules: Administrator bypass
+  - boot_session: emits expected bootinfo keys
 
 Run via:
   bench --site <site> console
   >>> from dcnet_sidebar_routing.tests.test_sidebar_routing import _run_all
   >>> _run_all()
-
-Tests assume vn_accounting is installed (registers `sidebar_role_defaults`
-hook that pins VN Accounting sidebar for Accounts User/Manager — Layer A
-baseline). On a different bench, replace expectations accordingly.
 """
 
 import unittest
@@ -32,7 +25,6 @@ TEST_USER_PREFIX = "dsr_test_sidebar_"
 
 
 def _create_test_user(suffix, roles, block_modules=None):
-	"""Create a test user with given roles and optionally block_modules."""
 	email = f"{TEST_USER_PREFIX}{suffix}@example.com"
 	if frappe.db.exists("User", email):
 		frappe.delete_doc("User", email, force=True, ignore_permissions=True)
@@ -58,64 +50,13 @@ def _all_modules():
 
 class TestSidebarRouting(unittest.TestCase):
 	@classmethod
-	def setUpClass(cls):
-		if not frappe.db.exists("Workspace Sidebar", "VN Accounting"):
-			cls.skipTest("VN Accounting sidebar not installed")
-		cls.original_user = frappe.session.user
-
-	@classmethod
 	def tearDownClass(cls):
-		frappe.set_user(cls.original_user)
 		for u in frappe.get_all("User", filters=[["email", "like", f"{TEST_USER_PREFIX}%"]]):
 			frappe.delete_doc("User", u.name, force=True, ignore_permissions=True)
 		frappe.db.commit()
 
 	def setUp(self):
 		frappe.set_user("Administrator")
-
-	# ── Layer A app hook ──
-
-	def test_accounts_user_gets_vn_accounting_via_layer_a(self):
-		"""Accounts User should auto-pin VN Accounting via vn_accounting's hook."""
-		user = _create_test_user(
-			"accounts_only",
-			roles=["Accounts User"],
-			block_modules=[m for m in _all_modules() if m != "Accounts"],
-		)
-		frappe.set_user(user)
-		bootinfo = {}
-		boot_session(bootinfo)
-		defaults = bootinfo.get("workspace_defaults", {})
-
-		si_defaults = defaults.get("Sales Invoice", [])
-		layer_a_entries = [
-			d for d in si_defaults
-			if d["source"] == "app" and d["sidebar"] == "VN Accounting"
-		]
-		self.assertEqual(
-			len(layer_a_entries), 1,
-			f"Expected 1 Layer A entry for VN Accounting; got: {si_defaults}",
-		)
-		self.assertEqual(layer_a_entries[0]["priority"], 10)
-
-	def test_sales_user_gets_no_layer_a_default(self):
-		"""User without Accounts role → vn_accounting's hook doesn't apply."""
-		user = _create_test_user(
-			"sales_only",
-			roles=["Sales User"],
-			block_modules=[m for m in _all_modules() if m != "Selling"],
-		)
-		frappe.set_user(user)
-		bootinfo = {}
-		boot_session(bootinfo)
-		defaults = bootinfo.get("workspace_defaults", {})
-
-		for entity, defs in defaults.items():
-			for d in defs:
-				if d["source"] == "app" and d["sidebar"] == "VN Accounting":
-					self.fail(f"Sales user got VN Accounting Layer A entry: {entity} → {d}")
-
-	# ── Module filter ──
 
 	def test_allowed_modules_excludes_blocked(self):
 		"""User with block_modules → those modules not in allowed_modules."""
@@ -136,22 +77,24 @@ class TestSidebarRouting(unittest.TestCase):
 		all_mods = _all_modules()
 		self.assertEqual(set(allowed), set(all_mods))
 
-	# ── Bootinfo emit ──
-
-	def test_bootinfo_emits_sidebar_modules_map(self):
-		"""bootinfo.workspace_sidebar_modules should contain {sidebar: module}."""
+	def test_boot_session_emits_required_keys(self):
+		"""boot_session emits user_allowed_modules + workspace_sidebar_modules."""
 		user = _create_test_user("boot_check", roles=["Accounts User"])
 		frappe.set_user(user)
 		bootinfo = {}
 		boot_session(bootinfo)
-		sb_modules = bootinfo.get("workspace_sidebar_modules", {})
-		self.assertIsInstance(sb_modules, dict)
-		# VN Accounting sidebar must be in the map (assumes it's installed)
-		self.assertIn("VN Accounting", sb_modules)
+
+		self.assertIn("user_allowed_modules", bootinfo)
+		self.assertIsInstance(bootinfo["user_allowed_modules"], list)
+
+		self.assertIn("workspace_sidebar_modules", bootinfo)
+		self.assertIsInstance(bootinfo["workspace_sidebar_modules"], dict)
+
+		# v0.3.0 should NOT emit workspace_defaults (Layer A removed)
+		self.assertNotIn("workspace_defaults", bootinfo)
 
 
 def _run_all():
-	"""Entrypoint for `bench execute dcnet_sidebar_routing.tests.test_sidebar_routing._run_all`."""
 	loader = unittest.TestLoader()
 	suite = loader.loadTestsFromTestCase(TestSidebarRouting)
 	runner = unittest.TextTestRunner(verbosity=2)

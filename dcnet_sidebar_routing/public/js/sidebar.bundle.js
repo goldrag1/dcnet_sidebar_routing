@@ -74,7 +74,7 @@
 })();
 
 // ──────────────────────────────────────────────────────────────
-// Block 2: set_workspace_sidebar — 3-tier context-primary
+// Block 2: set_workspace_sidebar — 2-tier pure context
 // ──────────────────────────────────────────────────────────────
 //
 // Solves: ERPNext auto-switches sidebar when an entity exists in
@@ -85,8 +85,7 @@
 // Algorithm:
 //   Module filter (always first): viable = candidates ∩ user_allowed_modules
 //   Tier 1  Live/recent context  — keep current sidebar if still viable
-//   Tier 2  Layer A app defaults — first-touch smart default from app hooks
-//   Tier 3  Frappe gốc fallback  — filter_sidebars_from_app + module map
+//   Tier 2  Frappe core fallback — filter_sidebars_from_app + module map
 //
 // Context storage: hybrid sessionStorage + localStorage TTL (30 min).
 //   sessionStorage = current tab session (per-tab independent).
@@ -184,19 +183,7 @@
 				return;
 			}
 
-			// ── Tier 2: Layer A defaults from sidebar_role_defaults hooks ──
-			const defaults = (frappe.boot.workspace_defaults || {})[entity_name] || [];
-			const sorted = [...defaults].sort((a, b) => b.priority - a.priority);
-			for (const d of sorted) {
-				if (viable.includes(d.sidebar)) {
-					frappe.app.sidebar.setup(d.sidebar);
-					_saveContext(d.sidebar);
-					this.set_active_workspace_item();
-					return;
-				}
-			}
-
-			// ── Tier 3: Frappe core fallback ──
+			// ── Tier 2: Frappe core fallback ──
 			let working = viable.length ? viable : candidates;
 			const module = router?.meta?.module;
 			if (module) {
