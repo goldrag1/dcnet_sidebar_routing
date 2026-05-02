@@ -1,104 +1,67 @@
 # DCNet Sidebar Routing
 
-> Module-aware role-gated workspace sidebar router for Frappe v16. Lets multiple custom apps share Frappe Desk without sidebar conflicts.
+> Fixes Frappe v16 sidebar auto-switching when an entity exists in multiple workspace sidebars. Pure infrastructure — no configuration.
 
-## What it solves
+## What it does
 
-Frappe v16's `set_workspace_sidebar()` runs `filter_sidebars_from_app()` — drops custom-app sidebars when user views entities of other apps. Symptoms:
+Frappe v16 auto-switches the workspace sidebar based on the entity's module's app. This breaks the user's flow when entities are shared across multiple sidebars:
 
-- Custom sidebar (e.g., "VN Accounting") disappears when opening Sales Invoice (an erpnext entity), even though it has a Link item to Sales Invoice
-- Every role wants a different sidebar default (kế toán → VN Accounting, sales → Selling) — no built-in mechanism
-- F5 / page refresh resets sidebar back to whatever Frappe filter picks
+- "Address" exists in both **Buying** and **Selling** sidebars
+- User working in **Selling** sidebar (viewing Quotation, Customer) navigates to **Address**
+- Frappe auto-switches to **Buying** sidebar — user is teleported out of context
 
-This app fixes all three with a **4-layer priority system + module filter** that wraps Frappe's sidebar selection logic. Apps register their preferred sidebar defaults via a hook; admins override per-role or per-user via UI; users get the right sidebar zero-config when they only have access to one module.
+This app keeps the user in their current sidebar whenever it's still viable for the new entity. Just install — no admin setup, no per-user configuration.
 
-## Quick start
+## Algorithm
 
-### Install
+```
+Module filter (always first):
+  viable = candidates ∩ (all_modules - User.block_modules)
+
+Tier 1  Live/recent context  — keep current sidebar if still in viable
+Tier 2  Frappe core fallback — filter_sidebars_from_app + module map
+```
+
+Context is tracked via:
+- **`this.sidebar_title`** (RAM, soft nav within session)
+- **`sessionStorage`** (per-tab, survives F5)
+- **`localStorage` with 30-min TTL** (survives tab close briefly)
+
+## Install
 
 ```bash
 cd <bench-root>
-bench get-app https://github.com/dcnet-cloud/dcnet-sidebar-routing
+bench get-app https://github.com/goldrag1/dcnet_sidebar_routing
 bench --site <your-site> install-app dcnet_sidebar_routing
-bench --site <your-site> migrate
-bench build --app dcnet_sidebar_routing
 bench restart
 ```
 
-After install + login, no behavior change yet — Layer A (app defaults) is empty until apps register hooks.
+Done. No config.
 
-### Register sidebar defaults from your app
-
-In your app's `hooks.py`:
+If you ship a custom app with its own Workspace Sidebar that needs sidebar conflict fix, declare:
 
 ```python
-sidebar_role_defaults = "myapp.sidebar_defaults.get_defaults"
+# yourapp/hooks.py
+required_apps = ["frappe", "dcnet_sidebar_routing"]
 ```
-
-In `myapp/sidebar_defaults.py`:
-
-```python
-def get_defaults():
-    return [
-        {
-            "sidebar": "My Custom Sidebar",  # Workspace Sidebar.name
-            "roles": ["My Manager", "My User"],
-            "priority": 10,  # higher = wins when multiple apps target same entity
-        },
-    ]
-```
-
-After `bench restart`, users with role `My Manager` or `My User` will automatically see "My Custom Sidebar" when opening any entity that sidebar links to (Sales Invoice, Customer, etc.).
-
-That's it. No DB migration, no JS, no UI work needed from your app.
-
-## Architecture in one paragraph
-
-When a user opens an entity (e.g., Sales Invoice), there are usually multiple Workspace Sidebars containing it. We compute a `viable` set by filtering `candidates ∩ (all_modules - User.block_modules)`. If `viable.length === 1`, auto-pick (zero config — covers ~80% of single-module users). Otherwise sort registered defaults by priority — Layer C user override (priority 1010) > Layer B admin per-role (priority 110) > Layer A code per-app (priority 10) > Frappe fallback. User's last explicit click is remembered in localStorage (Tier 1 — highest, per-machine).
-
-Full architecture diagram: [docs/architecture.md](docs/architecture.md).
-
-## What you get
-
-| Feature | Where | Notes |
-|---|---|---|
-| Per-app sidebar default registration | `sidebar_role_defaults` hook | Add 1 dict to your app's hooks.py |
-| Per-role admin override | Workspace Sidebar form → "Default for Roles" + "Default Priority" | Custom Field, MultiSelect Role |
-| Per-user admin override | User form → Settings tab → "Default Sidebars" | Button-toggle UI for each conflicting entity |
-| User last-click memory | Browser localStorage | Per-machine, automatic |
-| Module-based zero-config | `User.block_modules` | Frappe-native, no extra setup |
-
-## Audience
-
-- **App developers** — read [Integration Guide](docs/integration.md) to register your app's sidebar defaults
-- **Frappe admins** — read [Admin Guide](docs/admin-guide.md) for use cases (per-role / per-user override, debugging stuck sidebars)
-- **End users** — click sidebar in desk, it's remembered. No setup needed.
 
 ## File layout
 
 ```
 dcnet_sidebar_routing/
-├── boot.py                          # Server: builds workspace_defaults at login
-├── api.py                           # Whitelisted methods for User form UI
-├── hooks.py                         # boot_session + asset bundles
-├── public/
-│   ├── js/
-│   │   ├── sidebar.bundle.js        # Override frappe.ui.Sidebar (4-tier resolver)
-│   │   └── user_form.bundle.js      # Render Default Sidebars UI on User form
-│   └── css/user_form.bundle.css
-├── fixtures/custom_field.json       # 5 Custom Fields (WS Sidebar + User)
-├── tests/test_sidebar_routing.py    # 11 integration tests
-└── docs/
-    ├── architecture.md              # Full design + algorithm
-    ├── integration.md               # For app developers
-    └── admin-guide.md               # For Frappe admins
+├── boot.py                      # Emits user_allowed_modules + workspace_sidebar_modules
+├── hooks.py                     # boot_session + asset bundle
+├── public/js/sidebar.bundle.js  # 2-tier resolver + UX patches
+└── tests/test_sidebar_routing.py # 3 integration tests
 ```
+
+Total core code: ~110 LOC.
 
 ## Compatibility
 
-- **Frappe 16+** — uses v16 Workspace Sidebar DocType + `frappe.ui.Sidebar.set_workspace_sidebar` API
-- **Frappe 15** — not supported. Workspace Sidebar architecture differs significantly.
-- **ERPNext** — optional. App works on plain Frappe sites.
+- **Frappe 16+** required
+- Frappe 15: not supported (Workspace Sidebar architecture differs)
+- ERPNext: optional
 
 ## Tests
 
@@ -106,24 +69,15 @@ dcnet_sidebar_routing/
 bench --site <site> console
 >>> from dcnet_sidebar_routing.tests.test_sidebar_routing import _run_all
 >>> _run_all()
-# PASS: 11 tests
+# PASS: 3 tests
 ```
-
-Tests are integration-style (hit real DB, create test users). Stub-based unit tests not feasible since logic depends on `Workspace Sidebar` queries.
-
-## Contributing
-
-PRs welcome. For new features, open an issue first to discuss. Code style:
-
-- Python: tabs (Frappe convention), follow `frappe`/`erpnext` style
-- JS: tabs, match Frappe core
-- Markdown: 80-char preferred, max 120
 
 ## License
 
 MIT — see [license.txt](license.txt).
 
-## See also
+## Version history
 
-- [Frappe Workspace docs](https://docs.frappe.io/framework/user/en/desk/workspaces)
-- Companion app: [dcnet_workspace_charts](https://github.com/dcnet-cloud/dcnet-workspace-charts) (planned)
+- **v0.3.0** (2026-05-02) — Pure context, 2-tier. Removed Layer A app hook (`sidebar_role_defaults`). Apps that need first-touch smart defaults: tell users to click sidebar once, or use Frappe-native Workspace.parent.
+- **v0.2.0** — Removed Layer B/C admin UI machinery (Custom Fields + User form). 3-tier with Layer A app hook.
+- **v0.1.0** — Initial release with 4-tier (Layer A/B/C + Frappe fallback) + Custom Fields + admin UI.
