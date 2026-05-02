@@ -30,7 +30,7 @@ async function _renderDefaultSidebarsUI(frm) {
 	let response;
 	try {
 		response = await frappe.call({
-			method: "vn_accounting.sidebar_api.get_user_sidebar_conflicts",
+			method: "dcnet_sidebar_routing.api.get_user_sidebar_conflicts",
 			args: { user: frm.doc.name },
 		});
 	} catch (e) {
