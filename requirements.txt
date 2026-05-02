@@ -1,1 +1,1 @@
-frappe~=16.0.0
+# frappe is provided by the bench environment (editable install at apps/frappe)
