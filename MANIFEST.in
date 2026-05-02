@@ -1,0 +1,18 @@
+include MANIFEST.in
+include requirements.txt
+include *.json
+include *.md
+include *.py
+include *.txt
+recursive-include dcnet_sidebar_routing *.css
+recursive-include dcnet_sidebar_routing *.csv
+recursive-include dcnet_sidebar_routing *.html
+recursive-include dcnet_sidebar_routing *.ico
+recursive-include dcnet_sidebar_routing *.js
+recursive-include dcnet_sidebar_routing *.json
+recursive-include dcnet_sidebar_routing *.md
+recursive-include dcnet_sidebar_routing *.png
+recursive-include dcnet_sidebar_routing *.py
+recursive-include dcnet_sidebar_routing *.svg
+recursive-include dcnet_sidebar_routing *.txt
+recursive-exclude dcnet_sidebar_routing *.pyc

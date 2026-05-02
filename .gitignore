@@ -1,0 +1,9 @@
+__pycache__/
+*.pyc
+*.egg-info/
+node_modules/
+dcnet_sidebar_routing/public/dist/
+.DS_Store
+*.swp
+.idea/
+.vscode/

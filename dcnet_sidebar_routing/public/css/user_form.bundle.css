@@ -1,0 +1,140 @@
+/* User form — Default Sidebars UI styling */
+
+.vna-sidebar-loading,
+.vna-sidebar-error {
+	padding: 12px;
+	color: var(--text-muted);
+}
+
+.vna-sidebar-error {
+	color: var(--red-600, #d9534f);
+	background: var(--red-50, #fdf2f2);
+	border-left: 3px solid var(--red-600, #d9534f);
+	border-radius: 4px;
+}
+
+.vna-sidebar-empty {
+	display: flex;
+	gap: 12px;
+	padding: 16px;
+	background: var(--green-50, #f0f9f4);
+	border-left: 3px solid var(--green-500, #28a745);
+	border-radius: 4px;
+	align-items: flex-start;
+}
+
+.vna-sidebar-empty-icon {
+	font-size: 28px;
+	color: var(--green-600, #1e7e34);
+	line-height: 1;
+	font-weight: bold;
+}
+
+.vna-sidebar-empty-body strong {
+	display: block;
+	margin-bottom: 4px;
+	color: var(--text-color);
+}
+
+.vna-sidebar-empty-body p {
+	margin: 0;
+	color: var(--text-muted);
+	font-size: 13px;
+}
+
+.vna-sidebar-intro {
+	padding: 10px 12px;
+	background: var(--blue-50, #e7f1ff);
+	border-left: 3px solid var(--blue-500, #007bff);
+	border-radius: 4px;
+	margin-bottom: 12px;
+	font-size: 13px;
+}
+
+.vna-sidebar-intro .fa {
+	margin-right: 6px;
+	color: var(--blue-500, #007bff);
+}
+
+.vna-sidebar-row {
+	padding: 12px;
+	border: 1px solid var(--gray-300, #d1d8dd);
+	border-radius: 4px;
+	margin-bottom: 8px;
+	background: var(--card-bg, white);
+}
+
+.vna-sidebar-row-header {
+	display: flex;
+	gap: 12px;
+	align-items: baseline;
+	margin-bottom: 8px;
+}
+
+.vna-sidebar-row-header strong {
+	font-size: 14px;
+}
+
+.vna-sidebar-module {
+	color: var(--text-muted);
+	font-size: 11px;
+	padding: 2px 8px;
+	background: var(--gray-100, #f4f5f6);
+	border-radius: 12px;
+	font-weight: normal;
+}
+
+.vna-sidebar-buttons {
+	display: flex;
+	gap: 6px;
+	flex-wrap: wrap;
+}
+
+.vna-sidebar-btn {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	padding: 6px 12px;
+	border: 1px solid var(--gray-300, #d1d8dd);
+	background: white;
+	border-radius: 4px;
+	cursor: pointer;
+	font-size: 13px;
+	color: var(--text-color);
+	transition: border-color 0.15s, background-color 0.15s;
+}
+
+.vna-sidebar-btn:hover:not(.active) {
+	border-color: var(--primary, #007bff);
+	background: var(--gray-50, #fafafa);
+}
+
+.vna-sidebar-btn.active {
+	background: var(--primary, #007bff);
+	color: white;
+	border-color: var(--primary, #007bff);
+}
+
+.vna-sidebar-btn-label {
+	font-weight: 500;
+}
+
+.vna-sidebar-btn-meta {
+	font-size: 11px;
+	opacity: 0.85;
+	font-style: italic;
+}
+
+.vna-sidebar-btn.active .vna-sidebar-btn-meta {
+	opacity: 0.95;
+}
+
+.vna-sidebar-actions {
+	margin-top: 12px;
+	display: flex;
+	justify-content: flex-end;
+}
+
+.vna-sidebar-actions .fa {
+	margin-right: 4px;
+}
